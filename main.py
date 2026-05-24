@@ -55,7 +55,7 @@ emb_model = HuggingFaceEmbeddings(
     model_name="all-MiniLM-L6-v2"
 )
 
-db_path = os.getenv("CHROMA_DB")
+db_path = "./chroma_db"
 
 if db_path and os.path.exists(db_path):
     vector_db = Chroma(
@@ -79,8 +79,8 @@ retriever = vector_db.as_retriever(
 
 pipe = pipeline(
     "text2text-generation",
-    model=os.getenv("MODEL_NAME"),
-    max_new_tokens=int(os.getenv("MAX_NEW_TOKENS"))
+    model="google/flan-t5-base",
+    max_new_tokens=120
 )
 
 llm = HuggingFacePipeline(
