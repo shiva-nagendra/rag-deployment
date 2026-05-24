@@ -1,0 +1,37 @@
+services:
+
+  backend:
+
+    build: .
+
+    restart: always
+
+    container_name: rag-backend
+
+    ports:
+      - "8000:8000"
+
+    volumes:
+      - chroma_storage:/app/chroma_db
+
+    env_file:
+      - .env
+
+  frontend:
+
+    restart: always
+
+    container_name: rag-frontend
+
+    build: .
+
+    command: streamlit run frontend.py --server.port 8501 --server.address 0.0.0.0
+
+    ports:
+      - "8501:8501"
+
+    depends_on:
+      - backend
+
+volumes:
+  chroma_storage:
