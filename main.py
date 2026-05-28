@@ -1,4 +1,4 @@
-#week 25 capstone project
+#Capstone project
 #FASTAPI RAG API
 
 from fastapi import FastAPI
@@ -16,6 +16,8 @@ from langchain_huggingface import HuggingFacePipeline
 from dotenv import load_dotenv
 import os
 
+from fastapi import UploadFile, File
+
 load_dotenv()
 
 #API
@@ -24,62 +26,31 @@ app = FastAPI()
 class QueryRequest(BaseModel):
     query:str
 
-# loader = PyPDFLoader(
-#     os.getenv("PDF_PATH")
-#     )
-
-# documents = loader.load()
-
-
 splitter = RecursiveCharacterTextSplitter(
     chunk_size=500,
     chunk_overlap=100
 )
 
-# chunks = splitter.split_documents(documents)
-
-texts = [
-    "AI is transforming software engineering.",
-    "Docker helps containerize applications.",
-    "RAG combines retrieval with generation."
-]
-
-from langchain_core.documents import Document
-
-documents = [Document(page_content=t) for t in texts]
-
-chunks = splitter.split_documents(documents)
-
 #Embedding Model
 emb_model = HuggingFaceEmbeddings(
-    model_name="all-MiniLM-L6-v2"
+    model_name="sentence-transformers/all-MiniLM-L6-v2"
 )
 
 db_path = "./chroma_db"
 
-if db_path and os.path.exists(db_path):
-    vector_db = Chroma(
+
+
+vector_db = Chroma(
         persist_directory=db_path,
         embedding_function=emb_model
     )
 
-else:
-     vector_db = Chroma.from_documents(
-         chunks,
-         emb_model,
-         persist_directory=db_path
-     )
-
 print("Vector_db created")
 
-#retriever
-retriever = vector_db.as_retriever(
-    search_kwargs={"k":3}
-)
 
 pipe = pipeline(
     "text2text-generation",
-    model="google/flan-t5-base",
+    model="google/flan-t5-small",
     max_new_tokens=120
 )
 
@@ -93,7 +64,17 @@ llm = HuggingFacePipeline(
 async def predict(req: QueryRequest):
     query = req.query
 
+#retriever
+    retriever = vector_db.as_retriever(
+    search_kwargs={"k":3}
+    )
+
     retrieved_docs = retriever.invoke(query)
+    if not retrieved_docs:
+        return {
+            "question": query,
+            "answer": "No documents uploaded yet."
+        }
 
     context = "\n".join(
         doc.page_content for doc in retrieved_docs
@@ -125,6 +106,29 @@ Answer:
 def health():
     return {"status":"healthy"}
 
+@app.post("/upload")
+
+async def upload_pdf(file: UploadFile = File(...)):
+    pdf_path = f"./temp_{file.filename}"
+
+    with open(pdf_path, "wb") as f:
+        content = await file.read()
+        f.write(content)
+
+    loader = PyPDFLoader(pdf_path)
+
+    docs = loader.load()
+
+    chunks = splitter.split_documents(docs)
+
+    vector_db.add_documents(chunks)
+
+    os.remove(pdf_path)
+
+    return{
+        "message":"PDF uploaded successfully",
+        "chunks_added" : len(chunks)
+    }
 
 
 

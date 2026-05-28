@@ -12,3 +12,4 @@ chromadb
 accelerate
 streamlit
 requests
+python-multipart
