@@ -64,7 +64,7 @@ llm = HuggingFacePipeline(
 async def predict(req: QueryRequest):
     query = req.query
 
-#retriever
+    #retriever
     retriever = vector_db.as_retriever(
     search_kwargs={"k":3}
     )
